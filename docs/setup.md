@@ -36,6 +36,6 @@ flowchart LR
 | `TURNSTILE_SECRET` | Worker secret | Verify sign-in challenges |
 | `TURNSTILE_SITE_KEY` | Vite build variable | Render the matching Turnstile widget on your webmail hostname |
 
-Keep the message-body bucket private. Attachment links use the CDN hostname, so review how you expose that bucket before storing real mail.
+Keep `MAILBOX_STORE` private. Only `CDN` uses the public custom domain. R2 serves attachment downloads directly, and anyone with an attachment URL can fetch it.
 
 Run `npm run check` for a build and deployment dry run. After deployment, request `GET /api/v1/health/api` to check D1 and both R2 bindings. See [Mail automation](automate-reply.md) to enable the support alias.

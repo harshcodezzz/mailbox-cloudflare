@@ -12,6 +12,8 @@ flowchart LR
     C --> F[Email Sending] --> G[Recipient]
 ~~~
 
+Mailbox keeps email bodies in a private R2 bucket. A separate public R2 bucket serves attachments directly at `cdn-cf.<MAIL_DOMAIN>`, without routing downloads through the Worker.
+
 - [Setup](docs/setup.md) covers local development, deployment, and your first admin.
 - [Architecture](docs/getting-started.md) maps the Worker, API, and storage bindings.
 - [Mail automation](docs/automate-reply.md) explains support replies and custom handlers.
