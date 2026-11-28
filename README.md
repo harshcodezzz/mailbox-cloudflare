@@ -30,6 +30,8 @@ To receive mail, connect a domain to Cloudflare and create Email Routing rules t
 
 Select the button above to clone this public repository into your GitHub account and deploy it to your Cloudflare account. Cloudflare provisions the D1, KV, and R2 bindings declared in [`wrangler.json`](./wrangler.json).
 
+The zero-filled D1 and KV IDs are template placeholders. The deploy-button flow supplies account-specific IDs. For a CLI deployment, replace the placeholders with IDs from your Cloudflare account before running `npm run deploy`. Use `cdn` as the attachment bucket name for presigned URLs.
+
 Before going live, complete these account-specific steps:
 
 1. Set `MAIL_DOMAIN` to a domain you control and verify that domain in Cloudflare.

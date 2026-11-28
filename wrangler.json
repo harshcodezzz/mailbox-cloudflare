@@ -20,21 +20,25 @@
   },
   "r2_buckets": [
     {
-      "binding": "MAILBOX_STORE"
+      "binding": "MAILBOX_STORE",
+      "bucket_name": "mailbox"
     },
     {
-      "binding": "CDN"
+      "binding": "CDN",
+      "bucket_name": "cdn"
     }
   ],
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "cloudflare-mailbox-db"
+      "database_name": "cloudflare-mailbox-db",
+      "database_id": "00000000-0000-0000-0000-000000000000"
     }
   ],
   "kv_namespaces": [
     {
-      "binding": "KV"
+      "binding": "KV",
+      "id": "00000000000000000000000000000000"
     }
   ],
   "send_email": [
