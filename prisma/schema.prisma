@@ -1,0 +1,665 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "cloudflare"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+
+enum FolderType {
+  INBOX
+  SENT
+  DRAFTS
+  OUTBOX
+  SPAM
+  TRASH
+  ARCHIVE
+  CUSTOM
+}
+
+enum EmailDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum RecipientType {
+  TO
+  CC
+  BCC
+  REPLY_TO
+}
+
+enum DeliveryStatus {
+  QUEUED
+  PROCESSING
+  SENT
+  DELIVERED
+  DEFERRED
+  BOUNCED
+  FAILED
+  CANCELLED
+  UNKNOWN
+}
+
+enum AttachmentDisposition {
+  INLINE
+  ATTACHMENT
+}
+
+enum InboundStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REJECTED
+}
+
+enum Role{
+  SUPER_ADMIN
+  ADMIN
+  USER
+}
+
+
+// USER
+
+
+model User {
+  id                 String  @id @default(uuid())
+  externalId         String  @unique
+  passwordHash       String?
+  isActive           Boolean @default(true)
+  role               Role    @default(USER)
+  sessionVersion     Int     @default(1)
+  needsOnboarding    Boolean @default(true)
+  recoveryEmail      String?
+  recoveryTotpSecret String?
+
+  mailboxes Mailbox[]
+  contacts  Contact[]
+  sessions  Session[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+
+// SESSION
+
+
+model Session {
+  id             String   @id @default(uuid())
+  userId         String
+  tokenHash      String   @unique
+  sessionVersion Int
+  expiresAt      DateTime
+
+  ipAddress String?
+  userAgent String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+
+// MAILBOX
+
+
+model Mailbox {
+  id          String  @id @default(uuid())
+  userId      String
+  displayName String?
+  signature   String?
+  isActive    Boolean @default(true)
+
+  // Storage quota in bytes (1 GiB default)
+  storageUsed  BigInt @default(0)
+  storageLimit BigInt @default(1073741824)
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  addresses      MailAddress[]
+  folders        Folder[]
+  emails         Email[]
+  threads        Thread[]
+  labels         Label[]
+  filters        MailFilter[]
+  blockedSenders BlockedSender[]
+  allowedSenders AllowedSender[]
+  settings       MailboxSettings?
+  inbound        Inbound[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+
+// EMAIL ADDRESSES AND ALIASES
+
+
+model MailAddress {
+  id        String  @id @default(uuid())
+  mailboxId String
+  localPart String  @unique
+  isPrimary Boolean @default(false)
+  isActive  Boolean @default(true)
+  canSend   Boolean @default(false)
+
+  mailbox Mailbox @relation(fields: [mailboxId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([mailboxId])
+  @@index([mailboxId, isPrimary])
+}
+
+
+// FOLDERS
+
+
+model Folder {
+  id        String     @id @default(uuid())
+  mailboxId String
+  name      String
+  type      FolderType @default(CUSTOM)
+  parentId  String?
+
+  mailbox Mailbox @relation(fields: [mailboxId], references: [id], onDelete: Cascade)
+
+  parent   Folder?  @relation("FolderHierarchy", fields: [parentId, mailboxId], references: [id, mailboxId], onDelete: Cascade)
+  children Folder[] @relation("FolderHierarchy")
+
+  emails Email[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([id, mailboxId])
+  @@unique([mailboxId, parentId, name])
+  @@index([mailboxId, type])
+  @@index([parentId])
+}
+
+
+// EMAIL THREADS
+
+
+model Thread {
+  id        String @id @default(uuid())
+  mailboxId String
+  subject   String
+
+  lastMessageAt DateTime @default(now())
+
+  mailbox Mailbox @relation(fields: [mailboxId], references: [id], onDelete: Cascade)
+  emails  Email[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([id, mailboxId])
+  @@index([mailboxId, lastMessageAt])
+}
+
+
+// EMAILS
+
+
+model Email {
+  id        String         @id @default(uuid())
+  mailboxId String
+  folderId  String
+  threadId  String?
+  direction EmailDirection
+
+  // RFC 5322 identifiers
+  messageId  String?
+  inReplyTo  String?
+  references String?
+
+  // SMTP envelope
+  envelopeFrom String?
+  envelopeTo   String?
+  returnPath   String?
+
+  // Sender information
+  fromAddress String
+  fromName    String?
+
+  // Message information
+  subject String @default("")
+  snippet String?
+
+  // R2 object keys
+  rawKey     String?
+  htmlKey    String?
+  textKey    String?
+  headersKey String?
+
+  // Message size
+  size           Int     @default(0)
+  hasAttachments Boolean @default(false)
+
+  // Message flags
+  isRead      Boolean @default(false)
+  isStarred   Boolean @default(false)
+  isImportant Boolean @default(false)
+  isAnswered  Boolean @default(false)
+  isForwarded Boolean @default(false)
+
+  // Sender authentication
+  spfResult   String?
+  dkimResult  String?
+  dmarcResult String?
+  spamScore   Float?
+
+  // Timestamps
+  sentAt     DateTime?
+  receivedAt DateTime?
+  deletedAt  DateTime?
+  sortAt     DateTime @default(now())
+
+  mailbox Mailbox @relation(fields: [mailboxId], references: [id], onDelete: Cascade)
+  folder  Folder  @relation(fields: [folderId, mailboxId], references: [id, mailboxId], onDelete: Cascade)
+  thread  Thread? @relation(fields: [threadId, mailboxId], references: [id, mailboxId], onDelete: Cascade)
+
+  recipients  Recipient[]
+  attachments Attachment[]
+  labels      EmailLabel[]
+  outbound    Outbound?
+  inbound     Inbound?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([id, mailboxId])
+  @@index([mailboxId, folderId, sortAt])
+  @@index([mailboxId, folderId, isRead, sortAt])
+  @@index([mailboxId, messageId])
+  @@index([mailboxId, isStarred, sortAt])
+  @@index([mailboxId, isImportant, sortAt])
+  @@index([mailboxId, deletedAt])
+  @@index([threadId, sortAt])
+  @@index([mailboxId, fromAddress])
+}
+
+
+// EMAIL RECIPIENTS
+
+
+model Recipient {
+  id      String        @id @default(uuid())
+  emailId String
+  type    RecipientType
+  address String
+  name    String?
+
+  email Email @relation(fields: [emailId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([emailId, type])
+  @@index([address])
+}
+
+
+// ATTACHMENTS
+
+
+model Attachment {
+  id      String @id @default(uuid())
+  emailId String
+
+  filename    String
+  contentType String
+  size        Int
+  storageKey  String @unique
+
+  // SHA-256 hash
+  checksum String?
+
+  // Inline images
+  contentId   String?
+  disposition AttachmentDisposition @default(ATTACHMENT)
+
+  email Email @relation(fields: [emailId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([emailId])
+  @@index([emailId, contentId])
+}
+
+
+// INBOUND PROCESSING
+
+
+model Inbound {
+  id        String  @id @default(uuid())
+  mailboxId String
+  emailId   String? @unique
+
+  idempotencyKey String        @unique
+  status         InboundStatus @default(PENDING)
+
+  envelopeFrom String
+  envelopeTo   String
+
+  rawKey String @unique
+  size   Int
+
+  attempts      Int @default(0)
+  maxAttempts   Int @default(5)
+  nextAttemptAt DateTime?
+  lastAttemptAt DateTime?
+  leaseUntil    DateTime?
+  processedAt   DateTime?
+
+  lastError String?
+
+  mailbox Mailbox @relation(fields: [mailboxId], references: [id], onDelete: Cascade)
+  email   Email?  @relation(fields: [emailId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([mailboxId, createdAt])
+}
+
+
+// OUTBOUND PROCESSING
+
+
+model Outbound {
+  id      String @id @default(uuid())
+  emailId String @unique
+
+  status         DeliveryStatus @default(QUEUED)
+  idempotencyKey String         @unique
+
+  provider          String?
+  providerMessageId String?
+
+  attempts    Int @default(0)
+  maxAttempts Int @default(5)
+
+  nextAttemptAt DateTime?
+  lastAttemptAt DateTime?
+  leaseUntil    DateTime?
+  scheduledAt   DateTime?
+  submittedAt   DateTime?
+  completedAt   DateTime?
+
+  lastError String?
+
+  email      Email              @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  deliveries OutboundDelivery[]
+  events     DeliveryEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([status, scheduledAt])
+  @@index([status, leaseUntil])
+  @@index([provider, providerMessageId])
+}
+
+
+// OUTBOUND RECIPIENT DELIVERY
+
+
+model OutboundDelivery {
+  id         String         @id @default(uuid())
+  outboundId String
+  recipient  String
+  status     DeliveryStatus @default(QUEUED)
+
+  attempts Int @default(0)
+
+  smtpCode Int?
+  response String?
+
+  nextAttemptAt DateTime?
+  deliveredAt   DateTime?
+  bouncedAt     DateTime?
+
+  outbound Outbound @relation(fields: [outboundId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([outboundId, recipient])
+  @@index([outboundId, status])
+  @@index([status, nextAttemptAt])
+}
+
+
+// DELIVERY EVENTS
+
+
+model DeliveryEvent {
+  id         String @id @default(uuid())
+  outboundId String
+
+  eventKey  String @unique
+  type      String
+  recipient String?
+  response  String?
+  metadata  Json?
+
+  occurredAt DateTime @default(now())
+
+  outbound Outbound @relation(fields: [outboundId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([outboundId, occurredAt])
+  @@index([type, occurredAt])
+}
+
+
+// LABELS
+
+
+model Label {
+  id        String @id @default(uuid())
+  mailboxId String
+  name      String
+  color     String?
+
+  mailbox Mailbox      @relation(fields: [mailboxId], references: [id], onDelete: Cascade)
+  emails  EmailLabel[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([id, mailboxId])
+  @@unique([mailboxId, name])
+}
+
+model EmailLabel {
+  emailId   String
+  labelId   String
+  mailboxId String
+
+  email Email @relation(fields: [emailId, mailboxId], references: [id, mailboxId], onDelete: Cascade)
+  label Label @relation(fields: [labelId, mailboxId], references: [id, mailboxId], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@id([emailId, labelId])
+  @@index([labelId, mailboxId])
+}
+
+
+// CONTACTS
+
+
+model Contact {
+  id      String @id @default(uuid())
+  userId  String
+  address String
+
+  name    String?
+  company String?
+  phone   String?
+  notes   String?
+
+  isFavorite Boolean   @default(false)
+  lastUsedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, address])
+  @@index([userId, name])
+  @@index([userId, lastUsedAt])
+}
+
+
+// MAIL FILTERS
+
+
+model MailFilter {
+  id        String  @id @default(uuid())
+  mailboxId String
+  name      String
+  priority  Int     @default(0)
+  isActive  Boolean @default(true)
+
+  conditions Json
+  actions    Json
+
+  stopProcessing Boolean @default(false)
+
+  mailbox Mailbox @relation(fields: [mailboxId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([mailboxId, isActive, priority])
+}
+
+
+// BLOCKED SENDERS
+
+
+model BlockedSender {
+  id        String @id @default(uuid())
+  mailboxId String
+  pattern   String
+
+  mailbox Mailbox @relation(fields: [mailboxId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([mailboxId, pattern])
+}
+
+
+// ALLOWED SENDERS
+
+
+model AllowedSender {
+  id        String @id @default(uuid())
+  mailboxId String
+  pattern   String
+
+  mailbox Mailbox @relation(fields: [mailboxId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([mailboxId, pattern])
+}
+
+
+// MAILBOX SETTINGS
+
+
+model MailboxSettings {
+  mailboxId String @id
+
+  // Vacation responder
+  autoReplyEnabled Boolean @default(false)
+  autoReplySubject String?
+  autoReplyBody    String?
+  autoReplyStart   DateTime?
+  autoReplyEnd     DateTime?
+
+  // Forwarding
+  forwardingEnabled Boolean @default(false)
+  forwardingAddress String?
+  keepForwardedCopy Boolean @default(true)
+
+  // Privacy
+  loadRemoteImages  Boolean @default(false)
+  sendReadReceipts  Boolean @default(false)
+
+  // User interface
+  conversationView Boolean @default(true)
+  emailsPerPage    Int     @default(50)
+
+  // Retention
+  trashRetentionDays Int @default(30)
+  spamRetentionDays  Int @default(30)
+
+  mailbox Mailbox @relation(fields: [mailboxId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+
+// AUDIT LOGS
+
+
+model AuditLog {
+  id        String  @id @default(uuid())
+  userId    String?
+  mailboxId String?
+
+  action       String
+  resourceType String?
+  resourceId   String?
+
+  ipAddress String?
+  userAgent String?
+  metadata  Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([mailboxId, createdAt])
+  @@index([createdAt])
+}
+
+
+// R2 STORAGE CLEANUP
+
+
+model StorageCleanup {
+  id         String @id @default(uuid())
+  storageKey String @unique
+
+  attempts      Int @default(0)
+  lastError     String?
+  nextAttemptAt DateTime @default(now())
+
+  createdAt DateTime @default(now())
+
+  @@index([nextAttemptAt])
+}

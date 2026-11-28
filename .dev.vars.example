@@ -1,0 +1,8 @@
+# Required Worker variables and secrets for local development.
+MAIL_DOMAIN=example.com
+BRAND_NAME=Mailbox
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+TURNSTILE_SECRET=
+TURNSTILE_SITE_KEY=
