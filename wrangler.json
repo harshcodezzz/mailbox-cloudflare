@@ -29,9 +29,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "cloudflare-mailbox-db",
-      "migrations_dir": "prisma/migrations",
-      "migrations_pattern": "prisma/migrations/*/migration.sql"
+      "database_name": "cloudflare-mailbox-db"
     }
   ],
   "kv_namespaces": [

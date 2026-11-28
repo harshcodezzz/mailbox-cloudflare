@@ -87,8 +87,8 @@
     "dev": "vite",
     "lint": "eslint .",
     "preview": "npm run build && vite preview",
-    "d1:migrate:local": "wrangler d1 migrations apply DB --local",
-    "d1:migrate:remote": "wrangler d1 migrations apply DB --remote"
+    "d1:migrate:local": "npm run d1:bootstrap:local",
+    "d1:migrate:remote": "npm run d1:bootstrap:remote"
   },
   "type": "module"
 }

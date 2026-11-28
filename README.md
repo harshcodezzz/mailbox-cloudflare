@@ -36,13 +36,11 @@ Before going live, complete these account-specific steps:
 2. Configure Cloudflare Email Routing to deliver your desired addresses to this Worker. The Worker exposes an `email` handler, but routing rules and DNS records remain account/domain-specific.
 3. Create an R2 public/custom domain for the `CDN` bucket at `cdn-cf.<MAIL_DOMAIN>`; attachment URLs use that hostname.
 4. Configure every required runtime value: `R2_ACCOUNT_ID` is a Worker variable; add `TURNSTILE_SECRET`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` as secrets with `npx wrangler secret put <NAME>`. Set the public `TURNSTILE_SITE_KEY` in `.dev.vars` before building; it is embedded in the browser bundle.
-5. Apply the D1 migrations before using the application:
+5. Bootstrap the D1 schema before using the application:
 
    ```bash
    npm run d1:migrate:remote
    ```
-
-   > The current migration history contains schema upgrades but no baseline migration. Add an initial schema migration before using a newly provisioned D1 database.
 
 The app uses the `EMAIL` binding for outbound email. Ensure the sender addresses used by the application are verified/authorized for your Cloudflare account.
 
