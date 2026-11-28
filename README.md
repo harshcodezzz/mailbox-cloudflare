@@ -85,6 +85,12 @@ GET /api/v1/health/api
 - Hono
 - Prisma with the D1 adapter
 
+## Documentation
+
+- [Getting Started](./docs/getting-started.md) — Architecture overview, Wrangler bindings, environment variables, and `config.ts`
+- [Setup Guide](./docs/setup.md) — Step-by-step configuration, D1 migrations, and bootstrapping
+- [Mail Automation & Auto-Reply](./docs/automate-reply.md) — Inbound auto-reply routing and custom handlers
+
 ## Screenshots
 
 ### Mailbox
