@@ -17,7 +17,7 @@
     "publish": false,
     "bindings": {
       "MAIL_DOMAIN": {
-        "description": "Your verified email domain, such as `example.com`. Configure Email Routing and the `cdn-cf.<domain>` R2 custom domain after deployment."
+        "description": "Enter your email domain, for example example.com. After deployment, route incoming mail to the Worker and connect cdn-cf.example.com to the public attachment bucket, using your own domain."
       },
       "BRAND_NAME": {
         "description": "The name shown in the mailbox UI and transactional email."
