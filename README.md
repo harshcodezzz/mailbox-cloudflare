@@ -84,3 +84,13 @@ GET /api/v1/health/api
 - React 19, Vite, and Tailwind CSS
 - Hono
 - Prisma with the D1 adapter
+
+## Screenshots
+
+### Mailbox
+
+![Mailbox](./screenshots/mailbox.png)
+
+### Login
+
+![Login](./screenshots/login.png)
